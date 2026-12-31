@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WinEraser AR — مِمْحاة ويندوز | مزيل التطبيقات الشامل</title>
+<style>
+  :root {
+    --bg-canvas: #090b10;
+    --bg-surface: #11151e;
+    --bg-elevated: #171c28;
+    --bg-hover: #1d2433;
+    --bg-glass: rgba(17, 21, 30, 0.78);
+    --border-subtle: rgba(255, 255, 255, 0.07);
+    --border-strong: rgba(99, 102, 241, 0.45);
+    --accent: #6366f1;
+    --accent-bright: #818cf8;
+    --accent-soft: rgba(99, 102, 241, 0.14);
+    --danger: #f43f5e;
+    --danger-soft: rgba(244, 63, 94, 0.14);
+    --warning: #f59e0b;
+    --warning-soft: rgba(245, 158, 11, 0.14);
+    --success: #10b981;
+    --success-soft: rgba(16, 185, 129, 0.14);
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --r-sm: 8px;
+    --r-md: 12px;
+    --r-lg: 16px;
+    --r-xl: 20px;
+    --spring: cubic-bezier(0.22, 1, 0.36, 1);
+    --shadow-lg: 0 24px 64px -16px rgba(0, 0, 0, 0.75);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: 'Tajawal', 'Cairo', 'Segoe UI', Tahoma, system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Ambient studio lighting backdrop (inspired by blender-skills lighting) */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(640px 380px at 85% -10%, rgba(99, 102, 241, 0.16), transparent 65%),
+      radial-gradient(520px 320px at 10% 110%, rgba(244, 63, 94, 0.08), transparent 60%);
+    z-index: 0;
+  }
+
+  /* Layout Shell */
+  .shell {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 268px 1fr;
+    height: 100vh;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--bg-surface);
+    border-left: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    padding: 18px 14px;
+    gap: 18px;
+    overflow-y: auto;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 6px;
+  }
+
+  .brand-emblem {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 13px;
+    background: linear-gradient(145deg, #818cf8 0%, #4f46e5 55%, #312e81 100%);
+    box-shadow:
+      0 10px 24px -6px rgba(99, 102, 241, 0.55),
+      inset 0 1px 1px rgba(255, 255, 255, 0.35),
+      inset 0 -2px 4px rgba(0, 0, 0, 0.35);
+    display: grid;
+    place-items: center;
+  }
+
+  .brand-title {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+  }
+  .brand-sub {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 11px;
+    border-radius: var(--r-md);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 99px;
+    flex-shrink: 0;
+    background: var(--success);
+    box-shadow: 0 0 0 3px var(--success-soft);
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+  .dot.preview { background: var(--warning); box-shadow: 0 0 0 3px var(--warning-soft); }
+  @keyframes pulse { 50% { opacity: 0.55; transform: scale(0.92); } }
+
+  .nav-group { display: flex; flex-direction: column; gap: 4px; }
+  .nav-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    padding: 0 10px 6px;
+  }
+
+  .nav-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 42px;
+    padding: 0 12px;
+    border-radius: var(--r-md);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s var(--spring);
+  }
+  .nav-btn-left { display: flex; align-items: center; gap: 10px; }
+  .nav-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
+  .nav-btn:active { transform: scale(0.98); }
+  .nav-btn.active {
+    background: var(--accent-soft);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
+  .nav-btn .count {
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-secondary);
+  }
+  .nav-btn.active .count {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .sidebar-footer {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .sys-info-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-md);
+    padding: 10px 12px;
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .sys-row { display: flex; justify-content: space-between; color: var(--text-secondary); }
+  .sys-row strong { color: var(--text-primary); font-variant-numeric: tabular-nums; font-weight: 600; }
+
+  /* Main Area */
+  .main {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Header / Toolbar */
+  .topbar {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-glass);
+    backdrop-filter: blur(18px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 240px;
+  }
+  .search-wrap svg {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+  .search-input {
+    width: 100%;
+    height: 38px;
+    padding: 0 38px 0 46px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .search-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .kbd {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    background: var(--bg-surface);
+  }
+
+  .select-ctrl {
+    height: 38px;
+    padding: 0 12px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.16s var(--spring), background 0.18s, border-color 0.18s;
+  }
+  .btn:hover { background: var(--bg-hover); border-color: rgba(255,255,255,0.14); }
+  .btn:active { transform: scale(0.96); }
+  .btn:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #5558e6; }
+  .btn-danger {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
+  }
+  .btn-danger:hover { background: #e11d48; }
+  .btn-danger-ghost {
+    background: var(--danger-soft);
+    border-color: rgba(244, 63, 94, 0.25);
+    color: #fb7185;
+  }
+  .btn-danger-ghost:hover {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
+  }
+  .btn-sm { height: 32px; padding: 0 11px; font-size: 12.5px; border-radius: 9px; }
+
+  .view-toggle {
+    display: flex;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-md);
+    padding: 3px;
+    gap: 2px;
+  }
+  .view-toggle button {
+    width: 32px; height: 30px;
+    border: none; border-radius: 8px;
+    background: transparent; color: var(--text-muted);
+    cursor: pointer; display: grid; place-items: center;
+    transition: all 0.2s var(--spring);
+  }
+  .view-toggle button.active { background: var(--accent-soft); color: var(--accent-bright); }
+
+  /* Banner */
+  .banner {
+    margin: 14px 24px 0;
+    padding: 10px 14px;
+    border-radius: var(--r-md);
+    background: var(--warning-soft);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    color: #fcd34d;
+    font-size: 12.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  /* KPI Strip */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    padding: 16px 24px 8px;
+  }
+  .kpi-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-lg);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: border-color 0.2s;
+  }
+  .kpi-card:hover { border-color: rgba(255,255,255,0.14); }
+  .kpi-title { font-size: 12px; color: var(--text-secondary); }
+  .kpi-val { font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .kpi-ico {
+    width: 38px; height: 38px; border-radius: 11px;
+    display: grid; place-items: center;
+    background: var(--bg-elevated);
+    color: var(--accent-bright);
+  }
+
+  /* Content scroll container */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 24px 100px;
+  }
+
+  /* Select All Row */
+  .list-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 4px 10px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+  .chk-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .chk-wrap input {
+    width: 16px; height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  /* List View */
+  .apps-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .app-row {
+    display: grid;
+    grid-template-columns: 28px 48px minmax(200px, 1.5fr) 120px 100px 110px auto;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    border-radius: var(--r-lg);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    transition: transform 0.2s var(--spring), background 0.18s, border-color 0.18s;
+    animation: fadeUp 0.28s var(--spring) both;
+  }
+  .app-row:hover {
+    background: var(--bg-elevated);
+    border-color: rgba(255, 255, 255, 0.12);
+    transform: translateY(-1px);
+  }
+  .app-row.selected {
+    border-color: var(--border-strong);
+    background: linear-gradient(90deg, rgba(99, 102, 241, 0.08), var(--bg-elevated));
+  }
+
+  /* Grid View */
+  .apps-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 12px;
+  }
+  .app-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+    border-radius: var(--r-lg);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    transition: transform 0.22s var(--spring), border-color 0.2s, background 0.2s;
+    animation: fadeUp 0.28s var(--spring) both;
+  }
+  .app-card:hover {
+    background: var(--bg-elevated);
+    border-color: rgba(255, 255, 255, 0.13);
+    transform: translateY(-2px);
+  }
+  .app-card.selected { border-color: var(--border-strong); }
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .card-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* App Icon Box */
+  .app-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: linear-gradient(145deg, #1f2738, #141925);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    position: relative;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+  .app-icon img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .app-icon img.loaded { opacity: 1; }
+  .app-icon .fallback-letter {
+    font-weight: 800;
+    font-size: 18px;
+    color: #fff;
+    width: 100%; height: 100%;
+    display: grid; place-items: center;
+  }
+
+  .app-name {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .app-pub {
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .app-size, .app-ver {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge-win32 { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
+  .badge-uwp { background: var(--accent-soft); color: #a5b4fc; }
+  .badge-system { background: var(--warning-soft); color: #fcd34d; }
+  .badge-protected { background: var(--danger-soft); color: #fda4af; }
+
+  .row-actions { display: flex; align-items: center; gap: 6px; }
+  .icon-btn {
+    width: 32px; height: 32px;
+    border-radius: 9px;
+    border: 1px solid var(--border-subtle);
+    background: transparent;
+    color: var(--text-secondary);
+    display: grid; place-items: center;
+    cursor: pointer;
+    transition: all 0.18s var(--spring);
+  }
+  .icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+  /* Floating Batch Action Dock (ui-moments spring entry) */
+  .batch-dock {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translate(-50%, 120px);
+    opacity: 0;
+    pointer-events: none;
+    background: rgba(23, 28, 40, 0.94);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-lg);
+    padding: 10px 16px;
+    border-radius: 99px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    z-index: 40;
+    transition: transform 0.34s var(--spring), opacity 0.25s ease;
+  }
+  .batch-dock.show {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .batch-count { font-size: 13px; font-weight: 700; color: var(--text-primary); padding-right: 6px; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 7, 12, 0.72);
+    backdrop-filter: blur(8px);
+    display: grid;
+    place-items: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .modal-backdrop.open { opacity: 1; pointer-events: auto; }
+  .modal {
+    width: min(520px, 92vw);
+    background: var(--bg-surface);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--r-xl);
+    box-shadow: var(--shadow-lg);
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    transform: scale(0.94) translateY(10px);
+    transition: transform 0.28s var(--spring);
+  }
+  .modal-backdrop.open .modal { transform: scale(1) translateY(0); }
+  .modal-title { font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+  .modal-desc { color: var(--text-secondary); font-size: 13.5px; line-height: 1.6; }
+
+  .opts-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-md);
+    padding: 12px 14px;
+  }
+  .opt-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .opt-row input { margin-top: 3px; accent-color: var(--accent); width: 15px; height: 15px; }
+  .opt-sub { font-size: 11.5px; color: var(--text-muted); display: block; }
+
+  .danger-warn {
+    background: var(--danger-soft);
+    border: 1px solid rgba(244, 63, 94, 0.35);
+    color: #fecdd3;
+    border-radius: var(--r-md);
+    padding: 10px 12px;
+    font-size: 12.5px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .log-box {
+    background: #06080d;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--r-md);
+    padding: 10px 12px;
+    font-family: Consolas, ui-monospace, monospace;
+    font-size: 12px;
+    color: #cbd5e1;
+    max-height: 170px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    direction: ltr;
+    text-align: left;
+  }
+
+  .progress-track {
+    height: 8px;
+    border-radius: 99px;
+    background: var(--bg-elevated);
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--danger));
+    transition: width 0.35s var(--spring);
+  }
+
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+  /* Toast */
+  .toast-stack {
+    position: fixed;
+    top: 18px;
+    left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 200;
+  }
+  .toast {
+    min-width: 260px;
+    max-width: 380px;
+    padding: 12px 15px;
+    border-radius: var(--r-md);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-lg);
+    color: var(--text-primary);
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: slideIn 0.3s var(--spring);
+  }
+  .toast.ok { border-color: rgba(16, 185, 129, 0.45); }
+  .toast.err { border-color: rgba(244, 63, 94, 0.45); }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: translateX(0); } }
+
+  /* Empty State */
+  .empty {
+    text-align: center;
+    padding: 64px 20px;
+    color: var(--text-muted);
+  }
+  .empty h3 { color: var(--text-secondary); margin-top: 12px; font-size: 16px; }
+
+  /* Responsive */
+  @media (max-width: 980px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    .app-row { grid-template-columns: 24px 44px 1fr auto; }
+    .app-row .hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-emblem" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 6h18"/>
+          <path d="M8 6V4h8v2"/>
+          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+          <path d="M10 11v6M14 11v6"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">مِمْحاة ويندوز</div>
+        <div class="brand-sub">WinEraser AR • v1.0</div>
+      </div>
+    </div>
+
+    <div class="status-pill" id="modePill">
+      <span class="dot preview" id="modeDot"></span>
+      <span id="modeText">جاري الاتصال بالنظام...</span>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">تصنيف التطبيقات</div>
+      <button class="nav-btn active" data-filter="all" onclick="setFilter('all')">
+        <span class="nav-btn-left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          الكل
+        </span>
+        <span class="count" id="cnt-all">0</span>
+      </button>
+      <button class="nav-btn" data-filter="win32" onclick="setFilter('win32')">
+        <span class="nav-btn-left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          برامج تقليدية
+        </span>
+        <span class="count" id="cnt-win32">0</span>
+      </button>
+      <button class="nav-btn" data-filter="uwp" onclick="setFilter('uwp')">
+        <span class="nav-btn-left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          تطبيقات المتجر
+        </span>
+        <span class="count" id="cnt-uwp">0</span>
+      </button>
+      <button class="nav-btn" data-filter="system" onclick="setFilter('system')">
+        <span class="nav-btn-left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          تطبيقات النظام
+        </span>
+        <span class="count" id="cnt-system">0</span>
+      </button>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">أدوات الأمان</div>
+      <button class="btn" style="width:100%;justify-content:flex-start" onclick="createRestorePoint()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+        إنشاء نقطة استعادة
+      </button>
+      <button class="btn" style="width:100%;justify-content:flex-start" onclick="loadApps(true)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        تحديث القائمة
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="sys-info-card">
+        <div class="sys-row"><span>الجهاز</span><strong id="sysHost">—</strong></div>
+        <div class="sys-row"><span>النظام</span><strong id="sysOs">—</strong></div>
+        <div class="sys-row"><span>المساحة الحرة (C:)</span><strong id="sysFree">—</strong></div>
+        <div class="sys-row"><span>صلاحيات المسؤول</span><strong id="sysAdmin">—</strong></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <header class="topbar">
+      <div class="search-wrap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="searchInput" class="search-input" type="search" placeholder="ابحث باسم التطبيق أو الناشر أو الحزمة..." autocomplete="off" />
+        <span class="kbd">/</span>
+      </div>
+
+      <select id="sortSelect" class="select-ctrl" aria-label="ترتيب">
+        <option value="name">ترتيب: الاسم (أ-ي)</option>
+        <option value="size-desc">ترتيب: الأكبر حجماً</option>
+        <option value="size-asc">ترتيب: الأصغر حجماً</option>
+        <option value="type">ترتيب: النوع</option>
+      </select>
+
+      <div class="view-toggle" role="group" aria-label="طريقة العرض">
+        <button id="btnListView" class="active" title="عرض قائمة" onclick="setView('list')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+        </button>
+        <button id="btnGridView" title="عرض شبكة" onclick="setView('grid')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        </button>
+      </div>
+
+      <button class="btn btn-sm" id="btnShutdown" style="display:none" onclick="shutdownServer()" title="إغلاق الخادم">
+        خروج
+      </button>
+    </header>
+
+    <div class="banner" id="previewBanner" style="display:none">
+      <span>⚠️ <strong>وضع المعاينة:</strong> لتشغيل الأداة فعلياً وحذف التطبيقات من الكمبيوتر، افتح ملف <code>تشغيل_مزيل_التطبيقات.bat</code> على ويندوز 10 أو 11.</span>
+    </div>
+
+    <section class="kpi-strip">
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-title">إجمالي التطبيقات</div>
+          <div class="kpi-val" id="kpiTotal">0</div>
+        </div>
+        <div class="kpi-ico"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></div>
+      </div>
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-title">تطبيقات النظام</div>
+          <div class="kpi-val" id="kpiSys" style="color:var(--warning)">0</div>
+        </div>
+        <div class="kpi-ico" style="color:var(--warning)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+      </div>
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-title">إجمالي الحجم المرصود</div>
+          <div class="kpi-val" id="kpiSize">0 GB</div>
+        </div>
+        <div class="kpi-ico" style="color:var(--success)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></div>
+      </div>
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-title">محدد للحذف</div>
+          <div class="kpi-val" id="kpiSelected" style="color:#fb7185">0</div>
+        </div>
+        <div class="kpi-ico" style="color:#fb7185"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></div>
+      </div>
+    </section>
+
+    <section class="content" id="contentArea">
+      <div class="list-meta">
+        <label class="chk-wrap">
+          <input type="checkbox" id="chkAll" onchange="toggleSelectAll(this.checked)" />
+          <span>تحديد الكل المعروض (<span id="shownCount">0</span>)</span>
+        </label>
+        <span id="statusHint">اضغط على أيقونة الحذف بجانب أي تطبيق لإزالته.</span>
+      </div>
+      <div id="appsContainer" class="apps-list"></div>
+    </section>
+  </main>
+</div>
+
+<!-- Floating Batch Dock -->
+<div class="batch-dock" id="batchDock">
+  <span class="batch-count">تم تحديد <strong id="dockCount">0</strong> تطبيق</span>
+  <button class="btn btn-sm" onclick="clearSelection()">إلغاء التحديد</button>
+  <button class="btn btn-sm btn-danger" onclick="openBatchModal()">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+    حذف المحدد
+  </button>
+</div>
+
+<!-- Confirm / Progress Modal -->
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle">تأكيد الحذف</div>
+    <div class="modal-desc" id="modalDesc"></div>
+
+    <div class="danger-warn" id="protectedWarn" style="display:none">
+      <strong>تحذير: هذا تطبيق نظام أساسي!</strong>
+      <span>حذفه قد يؤثر على متجر ويندوز أو واجهة النظام. تأكد أنك تعرف ما تفعل أو أنشئ نقطة استعادة أولاً.</span>
+      <label class="chk-wrap" style="color:#fff">
+        <input type="checkbox" id="chkForceProtected" onchange="updateConfirmBtn()" />
+        <span>أتحمل المسؤولية وأريد حذفه نهائياً</span>
+      </label>
+    </div>
+
+    <div class="opts-box" id="optsBox">
+      <label class="opt-row">
+        <input type="checkbox" id="optSilent" checked />
+        <div>
+          حذف صامت وسريع (إن أمكن)
+          <span class="opt-sub">يستخدم Silent Uninstall أو MSI /qn لتخطي المعالجات.</span>
+        </div>
+      </label>
+      <label class="opt-row">
+        <input type="checkbox" id="optProvisioned" checked />
+        <div>
+          إزالة الحزمة التمهيدية (لتطبيقات النظام و UWP)
+          <span class="opt-sub">يمنع عودة التطبيق تلقائياً للمستخدمين الجدد.</span>
+        </div>
+      </label>
+      <label class="opt-row">
+        <input type="checkbox" id="optLeftovers" />
+        <div>
+          تنظيف مجلد التثبيت المتبقي (للبرامج التقليدية)
+          <span class="opt-sub">يتحقق من أمان المسار قبل الحذف.</span>
+        </div>
+      </label>
+    </div>
+
+    <div id="progressArea" style="display:none;flex-direction:column;gap:8px">
+      <div style="display:flex;justify-content:space-between;font-size:12.5px">
+        <span id="progressLabel">جاري الحذف...</span>
+        <span id="progressPct" style="font-variant-numeric:tabular-nums">0%</span>
+      </div>
+      <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="log-box" id="logBox"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn" id="btnCancelModal" onclick="closeModal()">إلغاء</button>
+      <button class="btn btn-danger" id="btnConfirmUninstall" onclick="executeUninstall()">تأكيد الحذف النهائي</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toastStack"></div>
+
+<script>
+  const state = {
+    live: false,
+    apps: [],
+    filtered: [],
+    selected: new Set(),
+    filter: 'all',
+    sort: 'name',
+    view: 'list',
+    queue: [],
+    running: false
+  };
+
+  const SAMPLE_APPS = [
+    { id: 's1', name: 'Google Chrome', publisher: 'Google LLC', version: '131.0.6778', sizeMB: 412.5, type: 'win32', isSystem: false, isProtected: false, installLocation: 'C:\\Program Files\\Google\\Chrome' },
+    { id: 's2', name: 'تطبيق Xbox', publisher: 'Microsoft', version: '2412.1001.1', sizeMB: 218.0, type: 'uwp', isSystem: false, isProtected: false, installLocation: 'C:\\Program Files\\WindowsApps\\Microsoft.GamingApp' },
+    { id: 's3', name: 'كورتانا (Cortana)', publisher: 'Microsoft', version: '4.2308.1005', sizeMB: 96.4, type: 'system', isSystem: true, isProtected: false, installLocation: 'C:\\Program Files\\WindowsApps\\Microsoft.549981C3F5F10' },
+    { id: 's4', name: 'أخبار مايكروسوفت (News)', publisher: 'Microsoft', version: '4.55.62231', sizeMB: 74.2, type: 'system', isSystem: true, isProtected: false, installLocation: 'C:\\Program Files\\WindowsApps\\Microsoft.BingNews' },
+    { id: 's5', name: 'متجر مايكروسوفت (Store)', publisher: 'Microsoft', version: '22411.1401', sizeMB: 132.8, type: 'system', isSystem: true, isProtected: true, installLocation: 'C:\\Program Files\\WindowsApps\\Microsoft.WindowsStore' },
+    { id: 's6', name: 'VLC media player', publisher: 'VideoLAN', version: '3.0.21', sizeMB: 164.0, type: 'win32', isSystem: false, isProtected: false, installLocation: 'C:\\Program Files\\VideoLAN\\VLC' },
+    { id: 's7', name: 'كليب تشامب (Clipchamp)', publisher: 'Microsoft', version: '3.1.11920', sizeMB: 185.3, type: 'uwp', isSystem: false, isProtected: false, installLocation: 'C:\\Program Files\\WindowsApps\\Clipchamp.Clipchamp' },
+    { id: 's8', name: 'ألعاب سوليتير (Solitaire)', publisher: 'Microsoft', version: '4.20.9120', sizeMB: 141.7, type: 'uwp', isSystem: false, isProtected: false, installLocation: 'C:\\Program Files\\WindowsApps\\Microsoft.MicrosoftSolitaireCollection' },
+    { id: 's9', name: 'مركز الملاحظات (Feedback Hub)', publisher: 'Microsoft', version: '1.2410.11801', sizeMB: 88.6, type: 'system', isSystem: true, isProtected: false, installLocation: 'C:\\Program Files\\WindowsApps\\Microsoft.WindowsFeedbackHub' },
+    { id: 's10', name: '7-Zip 24.09', publisher: 'Igor Pavlov', version: '24.09', sizeMB: 5.8, type: 'win32', isSystem: false, isProtected: false, installLocation: 'C:\\Program Files\\7-Zip' }
+  ];
+
+  const PALETTE = ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#06b6d4', '#8b5cf6', '#ef4444', '#14b8a6'];
+  function pickColor(str) {
+    let h = 0;
+    for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    return PALETTE[h % PALETTE.length];
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  function formatSize(mb) {
+    if (!mb || mb <= 0) return '—';
+    if (mb >= 1024) return (mb / 1024).toFixed(2) + ' GB';
+    return mb.toFixed(1) + ' MB';
+  }
+
+  function toast(msg, kind = 'ok') {
+    const el = document.createElement('div');
+    el.className = `toast ${kind}`;
+    el.innerHTML = `<span>${kind === 'ok' ? '✅' : '⚠️'}</span><span>${escapeHtml(msg)}</span>`;
+    document.getElementById('toastStack').appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(-16px)'; setTimeout(() => el.remove(), 220); }, 3600);
+  }
+
+  async function init() {
+    try {
+      const res = await fetch('/api/status', { cache: 'no-store' });
+      if (!res.ok) throw new Error('no backend');
+      const data = await res.json();
+      state.live = !!data.live;
+      document.getElementById('modeDot').className = 'dot';
+      document.getElementById('modeText').textContent = data.isAdmin ? 'متصل • صلاحيات مسؤول' : 'متصل • مستخدم عادي';
+      document.getElementById('sysHost').textContent = data.computerName || '—';
+      document.getElementById('sysOs').textContent = (data.osName || 'Windows').replace('Microsoft ', '');
+      document.getElementById('sysFree').textContent = (data.freeGB || 0) + ' GB';
+      document.getElementById('sysAdmin').textContent = data.isAdmin ? 'مفعّلة ✓' : 'غير مفعّلة';
+      document.getElementById('btnShutdown').style.display = 'inline-flex';
+      await loadApps(false);
+    } catch {
+      state.live = false;
+      document.getElementById('modeDot').className = 'dot preview';
+      document.getElementById('modeText').textContent = 'وضع المعاينة (غير متصل)';
+      document.getElementById('previewBanner').style.display = 'flex';
+      document.getElementById('sysHost').textContent = 'معاينة';
+      document.getElementById('sysOs').textContent = 'Windows 10/11';
+      document.getElementById('sysFree').textContent = '—';
+      document.getElementById('sysAdmin').textContent = 'محاكاة';
+      state.apps = SAMPLE_APPS.slice();
+      applyFilters();
+    }
+  }
+
+  async function loadApps(showToast) {
+    if (!state.live) {
+      state.apps = SAMPLE_APPS.slice();
+      applyFilters();
+      if (showToast) toast('تم تحديث قائمة المعاينة.');
+      return;
+    }
+    document.getElementById('statusHint').textContent = 'جاري فحص جميع التطبيقات وتطبيقات النظام...';
+    try {
+      const res = await fetch('/api/apps', { cache: 'no-store' });
+      const data = await res.json();
+      if (data.ok && Array.isArray(data.apps)) {
+        state.apps = data.apps;
+        state.selected.clear();
+        applyFilters();
+        if (showToast) toast(`تم تحديث القائمة (${data.count} تطبيق).`);
+      } else {
+        toast('تعذّر قراءة التطبيقات من النظام.', 'err');
+      }
+    } catch (e) {
+      toast('انقطع الاتصال بالخادم المحلي.', 'err');
+    }
+  }
+
+  function setFilter(f) {
+    state.filter = f;
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === f));
+    applyFilters();
+  }
+
+  function setView(v) {
+    state.view = v;
+    document.getElementById('btnListView').classList.toggle('active', v === 'list');
+    document.getElementById('btnGridView').classList.toggle('active', v === 'grid');
+    renderApps();
+  }
+
+  function applyFilters() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const sort = document.getElementById('sortSelect').value;
+
+    const win32Cnt = state.apps.filter(a => a.type === 'win32').length;
+    const uwpCnt = state.apps.filter(a => a.type === 'uwp').length;
+    const sysCnt = state.apps.filter(a => a.type === 'system').length;
+    const totalMB = state.apps.reduce((s, a) => s + (Number(a.sizeMB) || 0), 0);
+
+    document.getElementById('cnt-all').textContent = state.apps.length;
+    document.getElementById('cnt-win32').textContent = win32Cnt;
+    document.getElementById('cnt-uwp').textContent = uwpCnt;
+    document.getElementById('cnt-system').textContent = sysCnt;
+    document.getElementById('kpiTotal').textContent = state.apps.length;
+    document.getElementById('kpiSys').textContent = sysCnt;
+    document.getElementById('kpiSize').textContent = (totalMB / 1024).toFixed(1) + ' GB';
+
+    state.filtered = state.apps.filter(a => {
+      if (state.filter !== 'all' && a.type !== state.filter) return false;
+      if (q) {
+        const hay = `${a.name} ${a.publisher} ${a.packageName || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    state.filtered.sort((a, b) => {
+      if (sort === 'size-desc') return (b.sizeMB || 0) - (a.sizeMB || 0);
+      if (sort === 'size-asc') return (a.sizeMB || 0) - (b.sizeMB || 0);
+      if (sort === 'type') return a.type.localeCompare(b.type) || a.name.localeCompare(b.name, 'ar');
+      return a.name.localeCompare(b.name, 'ar');
+    });
+
+    document.getElementById('shownCount').textContent = state.filtered.length;
+    document.getElementById('statusHint').textContent = `معروض ${state.filtered.length} من أصل ${state.apps.length} تطبيق.`;
+    updateSelectionUI();
+    renderApps();
+  }
+
+  function badgeHtml(app) {
+    if (app.isProtected) return `<span class="badge badge-protected">نظام محمي</span>`;
+    if (app.type === 'system') return `<span class="badge badge-system">تطبيق نظام</span>`;
+    if (app.type === 'uwp') return `<span class="badge badge-uwp">متجر ويندوز</span>`;
+    return `<span class="badge badge-win32">تقليدي</span>`;
+  }
+
+  function iconHtml(app) {
+    const letter = escapeHtml((app.name || '?').trim().charAt(0).toUpperCase());
+    const color = pickColor(app.name || 'app');
+    const fallback = `<span class="fallback-letter" style="background:linear-gradient(145deg,${color}dd,${color}66)">${letter}</span>`;
+    if (!app.iconUrl) return `<div class="app-icon">${fallback}</div>`;
+    return `<div class="app-icon">${fallback}<img src="${app.iconUrl}" alt="" loading="lazy" style="position:absolute" onload="this.classList.add('loaded');this.previousElementSibling.style.opacity='0'" onerror="this.remove()" /></div>`;
+  }
+
+  function renderApps() {
+    const container = document.getElementById('appsContainer');
+    if (state.filtered.length === 0) {
+      container.className = '';
+      container.innerHTML = `<div class="empty"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><h3>لا توجد تطبيقات مطابقة للبحث</h3><p>جرّب كلمة بحث أخرى أو غيّر التصنيف.</p></div>`;
+      return;
+    }
+
+    if (state.view === 'grid') {
+      container.className = 'apps-grid';
+      container.innerHTML = state.filtered.map((a, i) => `
+        <article class="app-card ${state.selected.has(a.id) ? 'selected' : ''}" style="animation-delay:${Math.min(i * 18, 220)}ms">
+          <div class="card-top">
+            ${iconHtml(a)}
+            <input type="checkbox" ${state.selected.has(a.id) ? 'checked' : ''} onchange="toggleSelect('${a.id}', this.checked)" style="accent-color:var(--accent);width:16px;height:16px;cursor:pointer" />
+          </div>
+          <div style="min-width:0">
+            <div class="app-name" title="${escapeHtml(a.name)}">${escapeHtml(a.name)}</div>
+            <div class="app-pub" title="${escapeHtml(a.publisher)}">${escapeHtml(a.publisher)}</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+            ${badgeHtml(a)}
+            <span class="app-size">${formatSize(a.sizeMB)}</span>
+          </div>
+          <div class="card-foot">
+            <span class="app-ver">v${escapeHtml(a.version)}</span>
+            <button class="btn btn-sm btn-danger-ghost" onclick="openSingleModal('${a.id}')">حذف</button>
+          </div>
+        </article>
+      `).join('');
+    } else {
+      container.className = 'apps-list';
+      container.innerHTML = state.filtered.map((a, i) => `
+        <div class="app-row ${state.selected.has(a.id) ? 'selected' : ''}" style="animation-delay:${Math.min(i * 12, 180)}ms">
+          <input type="checkbox" ${state.selected.has(a.id) ? 'checked' : ''} onchange="toggleSelect('${a.id}', this.checked)" style="accent-color:var(--accent);width:16px;height:16px;cursor:pointer" />
+          ${iconHtml(a)}
+          <div style="min-width:0">
+            <div class="app-name" title="${escapeHtml(a.name)}">${escapeHtml(a.name)}</div>
+            <div class="app-pub" title="${escapeHtml(a.publisher)}">${escapeHtml(a.publisher)}</div>
+          </div>
+          <div class="hide-sm">${badgeHtml(a)}</div>
+          <div class="app-ver hide-sm">${escapeHtml(a.version)}</div>
+          <div class="app-size hide-sm">${formatSize(a.sizeMB)}</div>
+          <div class="row-actions">
+            ${a.installLocation ? `<button class="icon-btn" title="فتح موقع الملف" onclick="openLocation('${a.id}')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>` : ''}
+            <button class="btn btn-sm btn-danger-ghost" onclick="openSingleModal('${a.id}')">حذف</button>
+          </div>
+        </div>
+      `).join('');
+    }
+  }
+
+  function toggleSelect(id, checked) {
+    if (checked) state.selected.add(id); else state.selected.delete(id);
+    updateSelectionUI();
+    renderApps();
+  }
+  function toggleSelectAll(checked) {
+    state.filtered.forEach(a => checked ? state.selected.add(a.id) : state.selected.delete(a.id));
+    updateSelectionUI();
+    renderApps();
+  }
+  function clearSelection() {
+    state.selected.clear();
+    document.getElementById('chkAll').checked = false;
+    updateSelectionUI();
+    renderApps();
+  }
+  function updateSelectionUI() {
+    const n = state.selected.size;
+    document.getElementById('kpiSelected').textContent = n;
+    document.getElementById('dockCount').textContent = n;
+    document.getElementById('batchDock').classList.toggle('show', n > 0);
+  }
+
+  function openSingleModal(id) {
+    const app = state.apps.find(a => a.id === id);
+    if (!app) return;
+    state.queue = [app];
+    prepareModal();
+  }
+  function openBatchModal() {
+    state.queue = state.apps.filter(a => state.selected.has(a.id));
+    if (state.queue.length === 0) return;
+    prepareModal();
+  }
+
+  function prepareModal() {
+    const hasProtected = state.queue.some(a => a.isProtected);
+    document.getElementById('modalTitle').textContent =
+      state.queue.length === 1 ? `حذف «${state.queue[0].name}»` : `حذف ${state.queue.length} تطبيقات محددة`;
+    document.getElementById('modalDesc').textContent =
+      state.queue.length === 1
+        ? `الناشر: ${state.queue[0].publisher} • الإصدار: ${state.queue[0].version} • الحجم: ${formatSize(state.queue[0].sizeMB)}`
+        : `سيتم تنفيذ الإزالة بالتسلسل للتطبيقات المحددة: ${state.queue.slice(0, 4).map(a => a.name).join('، ')}${state.queue.length > 4 ? ' ...' : ''}`;
+
+    document.getElementById('protectedWarn').style.display = hasProtected ? 'flex' : 'none';
+    document.getElementById('chkForceProtected').checked = false;
+    document.getElementById('optsBox').style.display = 'flex';
+    document.getElementById('progressArea').style.display = 'none';
+    document.getElementById('logBox').textContent = '';
+    document.getElementById('progressBar').style.width = '0%';
+    document.getElementById('btnConfirmUninstall').style.display = 'inline-flex';
+    document.getElementById('btnCancelModal').textContent = 'إلغاء';
+    updateConfirmBtn();
+    document.getElementById('modalBackdrop').classList.add('open');
+  }
+
+  function updateConfirmBtn() {
+    const hasProtected = state.queue.some(a => a.isProtected);
+    const ok = !hasProtected || document.getElementById('chkForceProtected').checked;
+    document.getElementById('btnConfirmUninstall').disabled = !ok;
+    document.getElementById('btnConfirmUninstall').style.opacity = ok ? '1' : '0.45';
+  }
+
+  function closeModal() {
+    if (state.running) return;
+    document.getElementById('modalBackdrop').classList.remove('open');
+  }
+
+  async function executeUninstall() {
+    if (state.running || state.queue.length === 0) return;
+    state.running = true;
+    const silent = document.getElementById('optSilent').checked;
+    const removeProvisioned = document.getElementById('optProvisioned').checked;
+    const removeLeftovers = document.getElementById('optLeftovers').checked;
+
+    document.getElementById('optsBox').style.display = 'none';
+    document.getElementById('protectedWarn').style.display = 'none';
+    document.getElementById('btnConfirmUninstall').style.display = 'none';
+    document.getElementById('progressArea').style.display = 'flex';
+    document.getElementById('btnCancelModal').disabled = true;
+
+    const logBox = document.getElementById('logBox');
+    let okCount = 0;
+
+    for (let i = 0; i < state.queue.length; i++) {
+      const app = state.queue[i];
+      const pct = Math.round(((i) / state.queue.length) * 100);
+      document.getElementById('progressLabel').textContent = `جاري حذف (${i + 1}/${state.queue.length}): ${app.name}`;
+      document.getElementById('progressPct').textContent = pct + '%';
+      document.getElementById('progressBar').style.width = pct + '%';
+
+      if (!state.live) {
+        await new Promise(r => setTimeout(r, 450));
+        logBox.textContent += `[PREVIEW] Simulated uninstall: ${app.name}\n`;
+        state.apps = state.apps.filter(a => a.id !== app.id);
+        state.selected.delete(app.id);
+        okCount++;
+        continue;
+      }
+
+      try {
+        const res = await fetch('/api/uninstall', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: app.id, type: app.type, silent, removeProvisioned, removeLeftovers })
+        });
+        const data = await res.json();
+        logBox.textContent += `>>> ${app.name}\n${data.log || data.message}\n\n`;
+        logBox.scrollTop = logBox.scrollHeight;
+        if (data.ok) {
+          state.apps = state.apps.filter(a => a.id !== app.id);
+          state.selected.delete(app.id);
+          okCount++;
+        } else {
+          toast(data.message || `تعذّر حذف ${app.name}`, 'err');
+        }
+      } catch (e) {
+        logBox.textContent += `[ERR] ${app.name}: ${e.message}\n`;
+      }
+    }
+
+    document.getElementById('progressBar').style.width = '100%';
+    document.getElementById('progressPct').textContent = '100%';
+    document.getElementById('progressLabel').textContent = `اكتملت العملية: تم حذف ${okCount} من ${state.queue.length}`;
+    document.getElementById('btnCancelModal').disabled = false;
+    document.getElementById('btnCancelModal').textContent = 'إغلاق';
+    state.running = false;
+    applyFilters();
+    toast(state.live ? `تم حذف ${okCount} تطبيق بنجاح.` : `وضع المعاينة: تمت محاكاة حذف ${okCount} تطبيق.`);
+  }
+
+  async function createRestorePoint() {
+    if (!state.live) return toast('ميزة نقطة الاستعادة تعمل فقط عند التشغيل على ويندوز.', 'err');
+    toast('جاري إنشاء نقطة استعادة النظام...');
+    try {
+      const res = await fetch('/api/restore-point', { method: 'POST' });
+      const data = await res.json();
+      toast(data.message, data.ok ? 'ok' : 'err');
+    } catch {
+      toast('تعذّر الاتصال بالخادم.', 'err');
+    }
+  }
+
+  async function openLocation(id) {
+    const app = state.apps.find(a => a.id === id);
+    if (!app || !app.installLocation) return;
+    if (!state.live) return toast(`المسار: ${app.installLocation}`);
+    await fetch('/api/open-location', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: app.installLocation })
+    });
+  }
+
+  async function shutdownServer() {
+    try { await fetch('/api/shutdown', { method: 'POST' }); } catch {}
+    toast('تم إغلاق الخادم. يمكنك إغلاق النافذة.');
+    setTimeout(() => window.close(), 600);
+  }
+
+  // Events & Keyboard shortcuts (astryx accessible pattern)
+  document.getElementById('searchInput').addEventListener('input', applyFilters);
+  document.getElementById('sortSelect').addEventListener('change', applyFilters);
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
+      e.preventDefault();
+      document.getElementById('searchInput').focus();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      document.getElementById('searchInput').focus();
+    } else if (e.key === 'Escape') {
+      closeModal();
+    }
+  });
+
+  init();
+</script>
+</body>
+</html>
